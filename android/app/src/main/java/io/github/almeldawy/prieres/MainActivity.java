@@ -17,6 +17,8 @@ import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -65,7 +67,7 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0f172a"));
         setContentView(webView);
-        applySystemBarInsets();
+        setupFullScreen();
 
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
@@ -91,23 +93,57 @@ public class MainActivity extends Activity {
         checkForApkUpdate();
     }
 
-    // Android 15 : l'écran va jusque sous les barres système, on décale donc la page
-    private void applySystemBarInsets() {
+    // ------------------------------------------------------------------
+    // Plein écran : barre d'état (heure, wifi…) et barre de navigation masquées.
+    // Un glissement depuis le haut ou le bas de l'écran les fait réapparaître un instant.
+    // ------------------------------------------------------------------
+    private void setupFullScreen() {
+        if (Build.VERSION.SDK_INT >= 28) {
+            // Les barres masquées, la page peut occuper toute la hauteur, y compris à côté de l'encoche
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
+        // Seule l'encoche de l'appareil photo est évitée, pour ne pas cacher le haut de la page
         webView.setOnApplyWindowInsetsListener((View v, WindowInsets insets) -> {
-            int top, bottom, left, right;
-            if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets i = insets.getInsets(
-                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                top = i.top; bottom = i.bottom; left = i.left; right = i.right;
-            } else {
-                top = insets.getSystemWindowInsetTop();
-                bottom = insets.getSystemWindowInsetBottom();
-                left = insets.getSystemWindowInsetLeft();
-                right = insets.getSystemWindowInsetRight();
+            int top = 0, bottom = 0, left = 0, right = 0;
+            if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                top = insets.getDisplayCutout().getSafeInsetTop();
+                bottom = insets.getDisplayCutout().getSafeInsetBottom();
+                left = insets.getDisplayCutout().getSafeInsetLeft();
+                right = insets.getDisplayCutout().getSafeInsetRight();
             }
             v.setPadding(left, top, right, bottom);
             return insets;
         });
+        hideSystemBars();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN);
+        }
+    }
+
+    // Après une fenêtre (mise à jour, choix de fichier, impression…), on masque à nouveau les barres
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
     }
 
     @Override
