@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Numéro de version : fourni par GitHub Actions (numéro de compilation), 1 en local
+def versionNumber = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+
+android {
+    namespace 'io.github.almeldawy.prieres'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.almeldawy.prieres'
+        minSdk 24
+        targetSdk 35
+        versionCode versionNumber
+        versionName "1.0.${versionNumber}"
+    }
+
+    // Signature : toujours la même clé, sinon Android refuse d'installer les mises à jour.
+    // Les secrets GitHub (KEYSTORE_*) sont utilisés s'ils existent, sinon la clé du dossier android/app.
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("KEYSTORE_FILE") ?: "signature.jks")
+            storePassword System.getenv("KEYSTORE_PASSWORD") ?: "horaires-prieres"
+            keyAlias System.getenv("KEY_ALIAS") ?: "prieres"
+            keyPassword System.getenv("KEY_PASSWORD") ?: "horaires-prieres"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
