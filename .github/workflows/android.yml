@@ -1,15 +1,19 @@
 name: Construire l'APK Android
 
-# L'APK affiche le site en ligne : les changements du site (index.html, communes.js…)
-# apparaissent dans l'application sans la réinstaller.
-# Une nouvelle APK n'est construite que si l'application Android elle-même change
-# (dossier android/), ou à la demande depuis l'onglet Actions (« Run workflow »).
+# L'APK contient tout le site (index.html, communes.js, adhan.mp3, icônes, polices) :
+# elle fonctionne sans internet et sans le site en ligne.
+# À chaque modification du site ou de l'application, une nouvelle APK est construite
+# et publiée ; l'application propose alors la mise à jour.
 on:
   push:
     branches: [main, apk-android]
     paths:
-      - 'android/**'
+      - 'index.html'
+      - 'communes.js'
       - 'adhan.mp3'
+      - 'icons/**'
+      - 'manifest.webmanifest'
+      - 'android/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -44,6 +48,33 @@ jobs:
         run: |
           mkdir -p android/app/src/main/res/raw
           cp adhan.mp3 android/app/src/main/res/raw/adhan.mp3
+
+      - name: Copier le site dans l'application
+        run: |
+          SITE=android/app/src/main/assets/site
+          rm -rf "$SITE" && mkdir -p "$SITE"
+          cp index.html communes.js adhan.mp3 manifest.webmanifest "$SITE"/
+          cp -r icons "$SITE"/
+          ls -la "$SITE"
+
+      - name: Copier les polices dans l'application
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import os, re, urllib.request
+          dest = 'android/app/src/main/assets/fonts'
+          os.makedirs(dest, exist_ok=True)
+          html = open('index.html', encoding='utf-8').read()
+          url = re.search(r'href="(https://fonts\.googleapis\.com/css2[^"]+)"', html).group(1).replace('&amp;', '&')
+          ua = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'
+          get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': ua}), timeout=30).read()
+          css = get(url).decode('utf-8')
+          files = sorted(set(re.findall(r'url\((https://fonts\.gstatic\.com/[^)]+)\)', css)))
+          for f in files:
+              open(os.path.join(dest, f.rsplit('/', 1)[-1]), 'wb').write(get(f))
+          open(os.path.join(dest, 'fonts.css'), 'w', encoding='utf-8').write(css)
+          print(len(files), 'fichiers de police copiés')
+          PY
 
       - name: Compiler l'APK
         working-directory: android
