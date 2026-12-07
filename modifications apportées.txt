@@ -1,0 +1,7 @@
+
+Nouveau design « Nuit de Médine » et adhân pour tous (décembre 2026)
+
+Les calculs des horaires, la recherche de ville et le tableau du mois imprimé n'ont pas été modifiés : l'impression du mois est identique au pixel près.
+À l'écran : bleu nuit et or (thème « Nuit ») ou ivoire et bleu nuit (thème « Jour »), avec un bloc « Prochaine prière » (compte à rebours, course du soleil, progression), des icônes dessinées, et la dernière ville affichée directement à l'ouverture.
+Sur téléphone : trois onglets en bas (Aujourd'hui, Mois, Réglages). Sur ordinateur : les horaires de la semaine à droite.
+Adhân : disponible aussi sur téléphone. Dans l'application Android, c'est le téléphone qui joue l'adhân à l'heure de chaque prière, même écran éteint, avec une notification « Arrêter ».
