@@ -25,6 +25,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -45,9 +46,8 @@ import java.net.URL;
  */
 public class MainActivity extends Activity {
 
-    private static final String SITE_URL = "https://almeldawy.github.io/horaires_de_priere_sans_api/";
-    private static final String SITE_HOST = "almeldawy.github.io";
-    private static final String SITE_PATH = "/horaires_de_priere_sans_api";
+    // Le site est rangé dans l'application : aucune connexion n'est nécessaire
+    private static final String SITE_URL = LocalSite.START_URL;
     private static final String OFFLINE_PAGE = "file:///android_asset/hors_ligne.html";
     private static final String RELEASES_API =
             "https://api.github.com/repos/almeldawy/horaires_de_priere_sans_api/releases/latest";
@@ -169,12 +169,15 @@ public class MainActivity extends Activity {
             Uri u = request.getUrl();
             String scheme = u.getScheme();
             if ("file".equals(scheme)) return false;
-            if ("https".equals(scheme) && SITE_HOST.equals(u.getHost())
-                    && u.getPath() != null && u.getPath().startsWith(SITE_PATH)) {
-                return false;
-            }
+            if (LocalSite.isLocal(u)) return false;
             openExternal(u);
             return true;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            WebResourceResponse r = LocalSite.intercept(getApplicationContext(), request);
+            return r != null ? r : super.shouldInterceptRequest(view, request);
         }
 
         @Override

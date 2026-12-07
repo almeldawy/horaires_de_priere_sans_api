@@ -2190,7 +2190,7 @@ searchBtn.addEventListener('click', () => { if (isPhoneLayout() && currentLocati
 // APPLICATION INSTALLABLE & HORS LIGNE
 // ============================================================
 (function () {
-  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && !window.AndroidApp) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker non enregistré :', e));
     });

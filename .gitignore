@@ -3,3 +3,5 @@ android/build/
 android/app/build/
 android/local.properties
 android/app/src/main/res/raw/adhan.mp3
+android/app/src/main/assets/site/
+android/app/src/main/assets/fonts/
