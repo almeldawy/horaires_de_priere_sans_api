@@ -705,7 +705,11 @@
 
   /* ---------- Recherche ---------- */
   .search-section { margin: 0; padding: 20px; border-radius: var(--radius-lg); box-shadow: none; }
-  .search-row { gap: 10px; }
+  .search-row { gap: 10px; flex-wrap: wrap; }
+  .search-wrapper { flex: 1 1 100%; min-width: 0; }
+  .search-row .btn { flex: 1 1 0; }
+  .autocomplete-list { max-height: 60vh; overflow-y: auto; }
+  .autocomplete-item { min-height: 44px; box-sizing: border-box; }
   input[type="text"] { border-radius: 14px; height: 48px; padding: 0 16px; background: var(--surface-2); }
   input[type="text"]:focus { box-shadow: 0 0 0 3px rgba(214, 169, 83, 0.25); }
   .btn { border-radius: 14px; min-height: 44px; }
@@ -776,6 +780,7 @@
   .prayer-time { font-size: 1.15rem; }
 
   .search-row { flex-direction: column; }
+  .search-row .btn { flex: 0 0 auto; }
   .btn { width: 100%; }
   .action-row { flex-direction: column; border-top: none; margin-top: 12px; padding-top: 0; }
   .adhan-row .btn { width: auto; flex: 1 1 auto; }
@@ -1598,34 +1603,40 @@ geoBtn.addEventListener('click', () => {
   }
   showLoading(true);
   navigator.geolocation.getCurrentPosition(
-    async (pos) => {
+    (pos) => {
       const { latitude: lat, longitude: lng } = pos.coords;
-      let locName = `${fmtCoord(lat, 'N', 'S')}, ${fmtCoord(lng, 'E', 'O')}`;
-
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=fr`);
-        const data = await res.json();
-        const a = data.address || {};
-        const city = a.city || a.town || a.village || a.municipality || '';
-        const country = a.country || '';
-        if (city) locName = country ? `${city}, ${country}` : city;
-      } catch (e) {
-        console.warn('Reverse geocoding impossible, utilisation des coordonnées.');
-      }
-
       showLoading(false);
-      // Sur place : le fuseau du navigateur (nom IANA) gère correctement l'heure d'été
-      const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      currentLocation = { name: locName, lat, lng, tz: null, tzName };
-      cityInput.value = locName;
+      // Toujours une commune du fichier communes.js : la plus proche de la position
+      const c = nearestCity(lat, lng);
+      if (!c) {
+        showError('Aucune commune trouvée dans communes.js.');
+        return;
+      }
+      cityInput.value = c.name;
+      autocomplete.classList.remove('show');
+      currentLocation = cityToLocation(c);
       compute(currentLocation);
     },
     () => {
       showLoading(false);
       showError('Erreur de géolocalisation. Veuillez vérifier vos permissions.');
-    }
+    },
+    { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 }
   );
 });
+
+// Commune de communes.js la plus proche d'un point (distance sur la sphère)
+function nearestCity(lat, lng) {
+  let best = null, bestD = Infinity;
+  const toRad = Math.PI / 180, cosLat = Math.cos(lat * toRad);
+  for (const c of CITIES) {
+    const dLat = (+c.lat - lat) * toRad;
+    const dLng = (+c.lng - lng) * toRad;
+    const d = dLat * dLat + (dLng * cosLat) * (dLng * cosLat);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return best;
+}
 </script>
 <script>
 // ============================================================
@@ -1656,7 +1667,9 @@ function openSearch() {
   } else {
     document.body.classList.add('searching');
   }
-  setTimeout(() => { cityInput.focus(); cityInput.select(); }, 50);
+  cityInput.value = '';
+  autocomplete.classList.remove('show');
+  setTimeout(() => { cityInput.focus(); }, 50);
 }
 locPill.addEventListener('click', () => {
   if (!isPhoneLayout() && document.body.classList.contains('searching') && currentLocation) {
@@ -1715,8 +1728,10 @@ searchBtn.addEventListener('click', () => { if (isPhoneLayout() && currentLocati
   try { saved = JSON.parse(localStorage.getItem('lastLocation') || 'null'); } catch (e) {}
   if (!saved) { try { saved = JSON.parse(localStorage.getItem('adhanLocation') || 'null'); } catch (e) {} }
   if (saved && typeof saved.lat === 'number' && typeof saved.lng === 'number' && saved.name) {
-    currentLocation = saved;
-    cityInput.value = saved.name.split(',')[0];
+    const c = CITIES.find(x => `${x.name}, ${x.country}` === saved.name && Math.abs(+x.lat - saved.lat) < 1e-6 && Math.abs(+x.lng - saved.lng) < 1e-6)
+           || nearestCity(saved.lat, saved.lng);
+    if (!c) return;
+    currentLocation = cityToLocation(c);
     compute(currentLocation);
   }
 })();
