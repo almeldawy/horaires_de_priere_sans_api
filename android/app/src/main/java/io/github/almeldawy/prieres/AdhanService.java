@@ -35,6 +35,7 @@ public class AdhanService extends Service {
         String lieu = intent.getStringExtra("lieu");
         int volume = intent.getIntExtra("volume", AdhanScheduler.volume(this));
         boolean test = intent.getBooleanExtra("test", false);
+        String key = intent.getStringExtra("key");
 
         String title = test ? "Test de l'adhân"
                 : "Adhân — " + (fr == null ? "Prière" : fr) + (ar == null || ar.isEmpty() ? "" : " (" + ar + ")");
@@ -46,22 +47,38 @@ public class AdhanService extends Service {
         } else {
             startForeground(NOTIF_ID, n);
         }
-        play(volume);
+        play(volume, AdhanSounds.forPrayer(this, key));
         return START_NOT_STICKY;
     }
 
-    private void play(int volume) {
+    private void play(int volume, java.io.File custom) {
         releasePlayer();
         try {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-            if (pm != null) {
+            if (pm != null && wakeLock == null) {
                 wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "prieres:adhan");
-                wakeLock.acquire(6 * 60 * 1000L);
+                wakeLock.acquire(15 * 60 * 1000L);
             }
-            player = MediaPlayer.create(this, R.raw.adhan, new AudioAttributes.Builder()
+            AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build(), android.media.AudioManager.AUDIO_SESSION_ID_GENERATE);
+                    .build();
+            if (custom != null) {
+                // Son choisi dans Réglages ; s'il est illisible, on revient à l'adhân par défaut
+                try {
+                    player = new MediaPlayer();
+                    player.setAudioAttributes(attrs);
+                    player.setDataSource(custom.getAbsolutePath());
+                    player.prepare();
+                } catch (Exception e) {
+                    if (player != null) player.release();
+                    player = null;
+                }
+            }
+            if (player == null) {
+                player = MediaPlayer.create(this, R.raw.adhan, attrs,
+                        android.media.AudioManager.AUDIO_SESSION_ID_GENERATE);
+            }
             if (player == null) {
                 stopEverything();
                 return;

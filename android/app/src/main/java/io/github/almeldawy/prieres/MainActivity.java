@@ -289,6 +289,17 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Son choisi dans Réglages (« main » ou « fajr »), gardé dans l'application. */
+        @JavascriptInterface
+        public boolean setAdhanSound(String which, String base64, String name) {
+            return AdhanSounds.save(getApplicationContext(), which, base64);
+        }
+
+        @JavascriptInterface
+        public void clearAdhanSound(String which) {
+            AdhanSounds.clear(getApplicationContext(), which);
+        }
+
         @JavascriptInterface
         public void stopAdhan() {
             runOnUiThread(() -> startService(new Intent(MainActivity.this, AdhanService.class)

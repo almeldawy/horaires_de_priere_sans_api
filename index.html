@@ -735,7 +735,8 @@
   .adhan-chip.on { color: var(--on-primary); }
   .adhan-banner { background: #13233A; border: 1px solid #D6A953; color: #F3EEE3; border-radius: 18px; }
   .adhan-banner button { background: #D6A953; color: #0B1A2E; border-radius: 12px; }
-  body.native-adhan .adhan-file-row { display: none; }
+  .adhan-stop-btn { display: none; }
+  body.native-adhan .adhan-stop-btn { display: inline-flex; }
 
   /* ---------- Barre d'onglets (téléphone) ---------- */
   .tabbar { display: none; }
@@ -777,6 +778,10 @@
   .search-row { flex-direction: column; }
   .btn { width: 100%; }
   .action-row { flex-direction: column; border-top: none; margin-top: 12px; padding-top: 0; }
+  .adhan-row .btn { width: auto; flex: 1 1 auto; }
+  .adhan-row .lbl { min-width: 0; width: 100%; }
+  .adhan-row .file { flex: 1 1 100%; }
+  .adhan-row .btn { flex: 1 1 0; }
 
   /* un seul onglet visible à la fois */
   body[data-tab="today"] [data-tab]:not([data-tab~="today"]),
@@ -915,19 +920,21 @@
             <span class="lbl">Adhân</span>
             <span class="file" id="adhanFileName">Adhân par défaut</span>
             <button class="btn" id="adhanPick">Choisir un MP3</button>
+            <button class="btn" id="adhanClear" title="Revenir à l'adhân par défaut">Par défaut</button>
             <input type="file" id="adhanFile" accept="audio/*" hidden>
           </div>
           <div class="adhan-row adhan-file-row">
             <span class="lbl">Adhân du Fajr</span>
             <span class="file" id="adhanFajrFileName">Identique à l'adhân</span>
             <button class="btn" id="adhanFajrPick">Choisir un MP3</button>
-            <button class="btn" id="adhanFajrClear" title="Utiliser le même adhân">✕</button>
+            <button class="btn" id="adhanFajrClear" title="Utiliser le même adhân">Identique</button>
             <input type="file" id="adhanFajrFile" accept="audio/*" hidden>
           </div>
           <div class="adhan-row">
             <span class="lbl">Volume</span>
             <input type="range" id="adhanVolume" min="0" max="100" value="80">
             <button class="btn" id="adhanTest">▶ Tester</button>
+            <button class="btn adhan-stop-btn" id="adhanStopNative">■ Arrêter</button>
           </div>
           <div class="adhan-note" id="adhanNote">
             L'adhân se joue à l'heure de la ville choisie, tant que cette page reste ouverte (l'onglet peut être en arrière-plan).
@@ -1728,7 +1735,8 @@ searchBtn.addEventListener('click', () => { if (isPhoneLayout() && currentLocati
     document.body.classList.add('native-adhan');
     const note = document.getElementById('adhanNote');
     if (note) note.textContent = "L'adhân est joué par le téléphone à l'heure de chaque prière, même écran éteint et application fermée. "
-      + "Le volume suit celui des alarmes du téléphone. Ouvrez l'application de temps en temps pour garder les horaires à jour.";
+      + "Le réglage du volume s'ajoute à celui des alarmes du téléphone. Le son choisi est gardé sur le téléphone. "
+      + "Ouvrez l'application de temps en temps pour garder les horaires à jour.";
   }
 
   const ADHAN_PRAYERS = [
@@ -1821,14 +1829,48 @@ searchBtn.addEventListener('click', () => { if (isPhoneLayout() && currentLocati
       if (!f) return;
       try { await dbPut(key, { name: f.name, blob: f }); }
       catch (e) { if (typeof showError === 'function') showError("Impossible d'enregistrer le fichier audio."); }
+      if (NATIVE) await sendSoundToPhone(key, f);
       input.value = '';
       loadFiles();
     });
   }
+
+  // Application Android : le téléphone garde sa propre copie du son choisi
+  function sendSoundToPhone(key, file) {
+    return new Promise((resolve) => {
+      if (!window.AndroidApp || typeof window.AndroidApp.setAdhanSound !== 'function') return resolve();
+      if (file.size > 15 * 1024 * 1024) {
+        if (typeof showError === 'function') showError('Fichier trop lourd (15 Mo au maximum).');
+        return resolve();
+      }
+      const r = new FileReader();
+      r.onload = () => {
+        const b64 = String(r.result).split(',')[1] || '';
+        let ok = false;
+        try { ok = window.AndroidApp.setAdhanSound(key, b64, file.name); } catch (e) {}
+        if (!ok && typeof showError === 'function') showError("Le téléphone n'a pas pu lire ce fichier audio.");
+        resolve();
+      };
+      r.onerror = () => resolve();
+      r.readAsDataURL(file);
+    });
+  }
+  function clearPhoneSound(key) {
+    try { if (NATIVE && typeof window.AndroidApp.clearAdhanSound === 'function') window.AndroidApp.clearAdhanSound(key); } catch (e) {}
+  }
+  document.getElementById('adhanClear').addEventListener('click', async () => {
+    try { await dbPut('main', null); } catch (e) {}
+    clearPhoneSound('main');
+    loadFiles();
+  });
+  document.getElementById('adhanStopNative').addEventListener('click', () => {
+    try { window.AndroidApp.stopAdhan(); } catch (e) {}
+  });
   bindPicker('adhanPick', 'adhanFile', 'main');
   bindPicker('adhanFajrPick', 'adhanFajrFile', 'fajr');
   document.getElementById('adhanFajrClear').addEventListener('click', async () => {
     try { await dbPut('fajr', null); } catch (e) {}
+    clearPhoneSound('fajr');
     loadFiles();
   });
 
