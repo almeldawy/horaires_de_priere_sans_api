@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_LOCATION = 1;
     private static final int REQ_FILE = 2;
+    private static final int REQ_NOTIF = 3;
 
     private WebView webView;
     private GeolocationPermissions.Callback geoCallback;
@@ -91,6 +92,7 @@ public class MainActivity extends Activity {
         }
 
         checkForApkUpdate();
+        AdhanScheduler.scheduleNext(this);
     }
 
     // ------------------------------------------------------------------
@@ -264,10 +266,60 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Programme reçu de la page : horaires des 30 prochains jours (calculés par le site). */
+        @JavascriptInterface
+        public void setAdhanSchedule(String json) {
+            AdhanScheduler.savePlan(getApplicationContext(), json);
+            boolean enabled = false;
+            try { enabled = new JSONObject(json).optBoolean("enabled", false); } catch (Exception ignored) { }
+            if (enabled) runOnUiThread(MainActivity.this::askNotificationPermission);
+        }
+
+        @JavascriptInterface
+        public void testAdhan(int volume) {
+            Intent play = new Intent(MainActivity.this, AdhanService.class)
+                    .setAction(AdhanService.ACTION_PLAY)
+                    .putExtra("test", true)
+                    .putExtra("volume", volume);
+            runOnUiThread(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(play);
+                    else startService(play);
+                } catch (Exception ignored) { }
+            });
+        }
+
+        /** Son choisi dans Réglages (« main » ou « fajr »), gardé dans l'application. */
+        @JavascriptInterface
+        public boolean setAdhanSound(String which, String base64, String name) {
+            return AdhanSounds.save(getApplicationContext(), which, base64);
+        }
+
+        @JavascriptInterface
+        public void clearAdhanSound(String which) {
+            AdhanSounds.clear(getApplicationContext(), which);
+        }
+
+        @JavascriptInterface
+        public void stopAdhan() {
+            runOnUiThread(() -> startService(new Intent(MainActivity.this, AdhanService.class)
+                    .setAction(AdhanService.ACTION_STOP)));
+        }
+
         @JavascriptInterface
         public void reload() {
             runOnUiThread(() -> webView.loadUrl(SITE_URL));
         }
+    }
+
+    // Android 13 et plus : autorisation d'afficher la notification de l'adhân (demandée une fois)
+    private void askNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        SharedPreferences p = getSharedPreferences("maj", MODE_PRIVATE);
+        if (p.getBoolean("notifDemandee", false)) return;
+        p.edit().putBoolean("notifDemandee", true).apply();
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
     }
 
     private void openExternal(Uri u) {

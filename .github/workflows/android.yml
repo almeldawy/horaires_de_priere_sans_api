@@ -9,6 +9,7 @@ on:
     branches: [main, apk-android]
     paths:
       - 'android/**'
+      - 'adhan.mp3'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -38,6 +39,11 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signature.jks"
             echo "KEYSTORE_FILE=$RUNNER_TEMP/signature.jks" >> "$GITHUB_ENV"
           fi
+
+      - name: Son de l'adhân (même fichier que le site)
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          cp adhan.mp3 android/app/src/main/res/raw/adhan.mp3
 
       - name: Compiler l'APK
         working-directory: android
