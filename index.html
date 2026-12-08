@@ -1488,10 +1488,17 @@ function renderPrayers(times, loc) {
           const day = f >= 0 && f <= 1;
           const ang = Math.PI * (1 - Math.min(1, Math.max(0, f)));
           const cx = 150 + 130 * Math.cos(ang), cy = 82 - 70 * Math.sin(ang);
+          // partie parcourue : points pris SUR la même ellipse que les pointillés
+          const pts = [];
+          for (let k = 0; k <= 48; k++) {
+            const t = Math.PI - (Math.PI - ang) * k / 48;
+            pts.push(`${(150 + 130 * Math.cos(t)).toFixed(1)},${(82 - 70 * Math.sin(t)).toFixed(1)}`);
+          }
+          const sunPath = pts.join(' ');
           arcSvg = `<svg class="hero-arc" viewBox="0 0 300 92" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Course du soleil">
             <line x1="8" y1="82" x2="292" y2="82" stroke="#3A5A82" stroke-width="1.5"/>
             <path d="M20 82 A130 70 0 0 1 280 82" fill="none" stroke="#3A5A82" stroke-width="1.5" stroke-dasharray="3 5"/>
-            ${day ? `<path d="M20 82 A130 70 0 0 ${f > 0.5 ? 1 : 0} ${cx.toFixed(1)} ${cy.toFixed(1)}" fill="none" stroke="#D6A953" stroke-width="2.5" stroke-linecap="round"/>
+            ${day ? `<polyline points="${sunPath}" fill="none" stroke="#D6A953" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
             <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="#D6A953" opacity="0.25"/>
             <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5.5" fill="#F2CF7E"/>` : ''}
             <text x="20" y="91" font-size="9" fill="#9FB0C4" text-anchor="middle">${prayerTimes[1].timeStr}</text>

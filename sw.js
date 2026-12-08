@@ -5,7 +5,7 @@
 // la nouvelle version est téléchargée en arrière-plan et utilisée à l'ouverture suivante.
 // Changer CACHE_VERSION force un rechargement complet de tous les fichiers.
 // ============================================================
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE = 'prieres-' + CACHE_VERSION;
 const FONTS_CACHE = 'prieres-polices';
 
