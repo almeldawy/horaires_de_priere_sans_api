@@ -576,8 +576,8 @@
   /* ---------- En-tête ---------- */
   header.topbar {
     text-align: left; margin-bottom: 22px;
-    display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 14px;
-    grid-template-areas: "bism bism bism bism bism" "brand . loc date theme";
+    display: grid; grid-template-columns: auto 1fr auto auto auto auto; align-items: center; gap: 14px;
+    grid-template-areas: "bism bism bism bism bism bism" "brand . loc date month theme";
   }
   .brand { display: flex; align-items: center; gap: 12px; }
   .brand-mark {
@@ -591,6 +591,7 @@
   #locPill { grid-area: loc; }
   .date-nav { grid-area: date; }
   #themeToggle { grid-area: theme; }
+  #monthTop { grid-area: month; color: var(--gold-text); }
   .bismillah-mini { grid-area: bism; font-family: 'Amiri', serif; color: var(--gold-text); font-size: 1.2rem; line-height: 1.4; text-align: center; margin-bottom: -4px; }
 
   .pill {
@@ -828,6 +829,23 @@
 }
 @media screen and (min-width: 900px) {
   .mobile-only { display: none !important; }
+  /* le mois s'ouvre dans une fenêtre au-dessus de la page */
+  .month-section { display: none; }
+  body.month-open { overflow: hidden; }
+  body.month-open .month-section {
+    display: flex; position: fixed; inset: 0; z-index: 2000; padding: 32px;
+    align-items: center; justify-content: center;
+    background: rgba(4, 10, 22, 0.62); backdrop-filter: blur(4px);
+  }
+  .month-dialog {
+    width: min(1080px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box;
+    background: var(--bg-color); border: 1px solid var(--border); border-radius: 26px;
+    padding: 22px 26px 26px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.6);
+  }
+  .month-section .month-head { flex-wrap: nowrap; }
+  .month-dialog-title { font-family: var(--font-serif); font-size: 1.35rem; font-weight: 600; margin-right: auto; }
+  .month-section .btn-print { margin-left: auto; }
+  #monthTableContainer { padding: 0; background: transparent; border: none; }
   .prayer-tag-m { display: none; }
   /* sur ordinateur, la recherche s'ouvre depuis « Changer » */
   body.has-location:not(.searching) .search-section { display: none; }
@@ -911,6 +929,7 @@
       </div>
       <button class="btn-nav" id="nextDay" aria-label="Jour suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
+    <button class="icon-btn desktop-only" id="monthTop" type="button" aria-label="Calendrier du mois" title="Calendrier du mois"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
     <button class="theme-toggle" id="themeToggle" title="Basculer le thème" aria-label="Basculer le thème">🌙</button>
   </header>
 
@@ -1018,12 +1037,16 @@
     </aside>
   </div>
 
-  <section class="month-section" data-tab="month">
+  <section class="month-section" data-tab="month" id="monthSection">
+   <div class="month-dialog" role="dialog" aria-label="Calendrier du mois">
     <div class="month-head month-head-tools">
+      <div class="month-dialog-title desktop-only">Calendrier du mois</div>
       <button class="btn btn-print" id="printBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg> Imprimer le mois</button>
+      <button class="icon-btn month-close desktop-only" id="monthClose" type="button" aria-label="Fermer le calendrier"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="month-empty mobile-only" id="monthEmpty">Choisissez une ville pour afficher le calendrier du mois.</div>
     <div id="monthTableContainer"></div>
+   </div>
   </section>
 
   <div class="adhan-banner" id="adhanBanner">
@@ -1791,10 +1814,22 @@ function renderWeek(loc) {
   weekTable.innerHTML = html + '</tbody>';
   weekCard.style.display = '';
 }
-document.getElementById('weekMonthLink').addEventListener('click', () => {
+// ---------- Mois dans une fenêtre (ordinateur) ----------
+const monthSection = document.getElementById('monthSection');
+function syncMonthWindow() { document.body.classList.toggle('month-open', isMonthViewActive && !isPhoneLayout()); }
+function openMonth() {
+  if (!currentLocation) { openSearch(); return; }
   if (!isMonthViewActive) monthBtn.click();
-  setTimeout(() => monthTableContainer.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-});
+  syncMonthWindow();
+}
+function closeMonth() { if (isMonthViewActive) monthBtn.click(); syncMonthWindow(); }
+monthBtn.addEventListener('click', syncMonthWindow);
+document.getElementById('weekMonthLink').addEventListener('click', openMonth);
+document.getElementById('monthTop').addEventListener('click', openMonth);
+document.getElementById('monthClose').addEventListener('click', closeMonth);
+monthSection.addEventListener('click', (e) => { if (e.target === monthSection && !isPhoneLayout()) closeMonth(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('month-open')) closeMonth(); });
+window.addEventListener('resize', syncMonthWindow);
 
 // ---------- Après chaque calcul (appelé par compute) ----------
 function onLocationComputed(loc) {
