@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="fond">#0f172a</color>
-    <color name="bleu">#2563eb</color>
+    <!-- Thème clair (téléphone en mode clair) : ivoire, comme le thème « Jour » -->
+    <color name="fond">#F7F3EA</color>
+    <color name="bleu">#13233A</color>
 </resources>
