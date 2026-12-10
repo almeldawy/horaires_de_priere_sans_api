@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+    <!-- Téléphone en mode clair : thème clair (la page reçoit « clair » pour le réglage Auto) -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/fond</item>
         <item name="android:statusBarColor">@color/fond</item>
         <item name="android:navigationBarColor">@color/fond</item>

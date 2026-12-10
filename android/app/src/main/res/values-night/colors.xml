@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thème sombre (téléphone en mode sombre) : bleu nuit, comme le thème « Nuit » -->
+    <color name="fond">#0B1A2E</color>
+    <color name="bleu">#D6A953</color>
+</resources>

@@ -66,7 +66,11 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#0f172a"));
+        // Fond de démarrage assorti au mode du téléphone (clair ou sombre)
+        boolean night = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        webView.setBackgroundColor(Color.parseColor(night ? "#0B1A2E" : "#F7F3EA"));
         setContentView(webView);
         setupFullScreen();
 
