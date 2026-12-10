@@ -30,5 +30,7 @@ public class AdhanReceiver extends BroadcastReceiver {
         }
         // Dans tous les cas : programmer l'adhân suivant
         AdhanScheduler.scheduleNext(context);
+        // Après un redémarrage ou un changement d'heure : reprogrammer aussi les notifications
+        if (!ACTION_ADHAN.equals(action)) NotifScheduler.scheduleNext(context);
     }
 }

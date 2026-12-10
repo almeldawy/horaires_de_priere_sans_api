@@ -743,6 +743,16 @@
   .adhan-stop-btn { display: none; }
   body.native-adhan .adhan-stop-btn { display: inline-flex; }
 
+  /* ---------- Notifications (Réglages) ---------- */
+  .notif-card { padding: 20px 24px; }
+  .notif-body { display: none; }
+  .notif-card.on .notif-body { display: flex; }
+  .notif-body { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); flex-direction: column; gap: 14px; }
+  .notif-text { margin: 0; color: var(--text-dim); font-size: 0.85rem; line-height: 1.5; }
+  .notif-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 0.95rem; }
+  .seg-sm { width: 100%; box-sizing: border-box; }
+  .seg-sm button { min-height: 36px; font-size: 0.85rem; padding: 0 8px; white-space: nowrap; }
+
   /* ---------- Thème (Réglages) ---------- */
   .theme-card-title { font-family: var(--font-serif); font-size: 1.25rem; font-weight: 600; margin-bottom: 12px; }
   .seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
@@ -899,7 +909,7 @@
 }
 /* ---------- Impression : seuls les nouveaux éléments sont masqués ---------- */
 @media print {
-  .tabbar, .hero, .week-card, .month-head-tools, .action-row, .btn-print, .pill, .icon-btn, .settings-intro, .theme-card { display: none !important; }
+  .tabbar, .hero, .week-card, .month-head-tools, .action-row, .btn-print, .pill, .icon-btn, .settings-intro, .theme-card, .notif-card { display: none !important; }
 }
 </style>
 </head>
@@ -1024,6 +1034,28 @@
           </div>
         </div>
       </div>
+      <div class="card notif-card" data-tab="settings" id="notifCard">
+        <div class="adhan-head">
+          <div>
+            <div class="adhan-title">Notifications</div>
+            <div class="adhan-status" id="notifStatus">Désactivées</div>
+          </div>
+          <label class="adhan-switch" title="Activer / désactiver les notifications">
+            <input type="checkbox" id="notifEnabled"><span></span>
+          </label>
+        </div>
+        <div class="notif-body">
+          <p class="notif-text" id="notifText">Un message s'affiche à l'entrée de chaque prière choisie, même quand l'adhân est coupé.</p>
+          <div class="adhan-prayers" id="notifPrayers"></div>
+          <div class="notif-row"><span>Avec un son court</span><label class="adhan-switch"><input type="checkbox" id="notifSound"><span></span></label></div>
+          <div class="notif-row"><span>Rappel avant la prière</span>
+            <div class="seg seg-sm" role="group" aria-label="Rappel avant la prière" id="notifBefore">
+              <button type="button" data-before="0">Non</button><button type="button" data-before="10">10 min</button><button type="button" data-before="15">15 min</button><button type="button" data-before="30">30 min</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="card theme-card mobile-only" data-tab="settings">
         <div class="theme-card-title">Thème</div>
         <div class="seg" role="group" aria-label="Thème">
@@ -2225,6 +2257,183 @@ searchBtn.addEventListener('click', () => { if (isPhoneLayout() && currentLocati
   loadFiles();
   tick();
   setInterval(tick, 1000);
+})();
+</script>
+<script>
+// ============================================================
+// NOTIFICATIONS : entrée des prières et rappel avant la prière
+// Aucun calcul nouveau : on appelle calcPrayerTimes / getTzOffset existants.
+// Dans l'application Android, c'est le téléphone qui affiche les notifications.
+// ============================================================
+(function () {
+  const NATIVE = !!(window.AndroidApp && typeof window.AndroidApp.setNotifSchedule === 'function');
+  const PRAYER_LIST = [
+    { key: 'Fajr',    fr: 'Fajr',     ar: 'الفجر' },
+    { key: 'Sunrise', fr: 'Chourouk', ar: 'الشروق' },
+    { key: 'Dhuhr',   fr: 'Dhuhr',    ar: 'الظهر' },
+    { key: 'Asr',     fr: 'Asr',      ar: 'العصر' },
+    { key: 'Maghrib', fr: 'Maghrib',  ar: 'المغرب' },
+    { key: 'Isha',    fr: 'Isha',     ar: 'العشاء' }
+  ];
+  const DEFAULTS = { enabled: false, sound: true, before: 0,
+    prayers: { Fajr: true, Sunrise: false, Dhuhr: true, Asr: true, Maghrib: true, Isha: true } };
+  const LATE_MS = 3 * 60000;
+
+  const card     = document.getElementById('notifCard');
+  const statusEl = document.getElementById('notifStatus');
+  const enabledEl = document.getElementById('notifEnabled');
+  const soundEl  = document.getElementById('notifSound');
+  const chipsEl  = document.getElementById('notifPrayers');
+  const beforeEl = document.getElementById('notifBefore');
+  const textEl   = document.getElementById('notifText');
+
+  let settings = DEFAULTS;
+  try {
+    const s = JSON.parse(localStorage.getItem('notifSettings') || 'null');
+    if (s) settings = { ...DEFAULTS, ...s, prayers: { ...DEFAULTS.prayers, ...(s.prayers || {}) } };
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem('notifSettings', JSON.stringify(settings)); } catch (e) {} };
+
+  if (NATIVE) textEl.textContent = "Le téléphone affiche un message à l'entrée de chaque prière choisie, même écran éteint et quand l'adhân est coupé.";
+
+  // ---------- Interface ----------
+  function render() {
+    card.classList.toggle('on', settings.enabled);
+    enabledEl.checked = settings.enabled;
+    soundEl.checked = settings.sound;
+    chipsEl.innerHTML = PRAYER_LIST.map(p =>
+      `<button type="button" class="adhan-chip ${settings.prayers[p.key] ? 'on' : ''}" data-key="${p.key}">${p.fr}</button>`).join('');
+    beforeEl.querySelectorAll('[data-before]').forEach(b => b.classList.toggle('on', +b.dataset.before === settings.before));
+  }
+  chipsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-key]');
+    if (!b) return;
+    settings.prayers[b.dataset.key] = !settings.prayers[b.dataset.key];
+    save(); render(); tick(true);
+  });
+  beforeEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-before]');
+    if (!b) return;
+    settings.before = +b.dataset.before;
+    save(); render(); tick(true);
+  });
+  soundEl.addEventListener('change', () => { settings.sound = soundEl.checked; save(); tick(true); });
+  enabledEl.addEventListener('change', () => {
+    settings.enabled = enabledEl.checked;
+    save(); render();
+    if (settings.enabled && !NATIVE && 'Notification' in window && Notification.permission === 'default') {
+      try { Notification.requestPermission(); } catch (e) {}
+    }
+    tick(true);
+  });
+
+  // ---------- Lieu et adhân (lus, jamais modifiés) ----------
+  function getLoc() {
+    if (typeof currentLocation !== 'undefined' && currentLocation) return currentLocation;
+    try { return JSON.parse(localStorage.getItem('lastLocation') || 'null'); } catch (e) { return null; }
+  }
+  function adhanCovers(key) {
+    try {
+      const a = JSON.parse(localStorage.getItem('adhanSettings') || 'null');
+      if (!a || !a.enabled) return false;
+      return !a.prayers || a.prayers[key] !== false;
+    } catch (e) { return false; }
+  }
+
+  // ---------- Événements des prochains jours ----------
+  function buildEvents(loc, days, from) {
+    const out = [];
+    const now = from === undefined ? Date.now() : from;
+    const nowLoc = new Date(now + getTzOffset(new Date(), loc) * 3600000);
+    const y = nowLoc.getUTCFullYear(), m = nowLoc.getUTCMonth(), d0 = nowLoc.getUTCDate();
+    const place = (loc.name || '').replace(/, France$/, '');
+    for (let k = 0; k < days; k++) {
+      const day = new Date(Date.UTC(y, m, d0 + k));
+      const yy = day.getUTCFullYear(), mm = day.getUTCMonth(), dd = day.getUTCDate();
+      const date = new Date(yy, mm, dd, 12);
+      const offset = getTzOffset(date, loc);
+      const times = calcPrayerTimes(date, loc.lat, loc.lng, offset);
+      if (!times) continue;
+      for (const p of PRAYER_LIST) {
+        const v = times[p.key];
+        if (!settings.prayers[p.key] || v === null || v === undefined || isNaN(v)) continue;
+        const at = Date.UTC(yy, mm, dd) + (Math.round(v * 60) / 60 - offset) * 3600000;
+        const hhmm = decimalToTime(v);
+        if (settings.before > 0) {
+          const r = at - settings.before * 60000;
+          if (r > now) out.push({ at: r, key: p.key, kind: 'rappel',
+            title: `${p.fr} dans ${settings.before} min`, text: `${p.fr} à ${hhmm}${place ? ' · ' + place : ''}` });
+        }
+        // l'entrée d'une prière déjà annoncée par l'adhân n'est pas notifiée deux fois
+        if (at > now && !(p.key !== 'Sunrise' && adhanCovers(p.key))) {
+          out.push({ at, key: p.key, kind: 'entree',
+            title: `${p.fr} — ${p.ar}`,
+            text: p.key === 'Sunrise'
+              ? `Lever du soleil à ${hhmm} : fin du temps du Fajr${place ? ' · ' + place : ''}`
+              : `C'est l'heure de la prière (${hhmm})${place ? ' · ' + place : ''}` });
+        }
+      }
+    }
+    return out.sort((a, b) => a.at - b.at);
+  }
+
+  // ---------- Affichage d'une notification (navigateur) ----------
+  function showWebNotification(ev) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = { body: ev.text, tag: 'prieres-' + ev.kind + '-' + ev.key, silent: !settings.sound, icon: 'icons/icon-192.png' };
+    const fallback = () => { try { new Notification(ev.title, opts); } catch (e) {} };
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.ready.then(reg => reg.showNotification(ev.title, opts)).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  // ---------- Boucle ----------
+  let lastCheck = Date.now();
+  let lastNativeSig = '';
+  function tick(force) {
+    const loc = getLoc();
+    const now = Date.now();
+    if (!settings.enabled) { statusEl.textContent = 'Désactivées'; }
+    else if (!loc) { statusEl.textContent = 'Choisissez une ville'; }
+
+    // Application Android : on envoie 30 jours au téléphone quand quelque chose change
+    if (NATIVE) {
+      const sig = JSON.stringify([settings, loc && loc.name, loc && loc.lat, localStorage.getItem('adhanSettings'), Math.floor(now / (6 * 3600000))]);
+      if (force || sig !== lastNativeSig) {
+        lastNativeSig = sig;
+        const payload = { enabled: !!(settings.enabled && loc), sound: settings.sound, events: [] };
+        if (payload.enabled) payload.events = buildEvents(loc, 30).map(e => ({ at: e.at, title: e.title, text: e.text, kind: e.kind }));
+        try {
+          window.AndroidApp.setNotifSchedule(JSON.stringify(payload));
+        } catch (e) {}
+      }
+    }
+    if (!settings.enabled || !loc) { lastCheck = now; return; }
+
+    // on garde aussi ce qui vient de passer, pour notifier la page ouverte
+    const events = buildEvents(loc, 2, now - LATE_MS);
+    if (!NATIVE) {
+      for (const ev of events) {
+        if (ev.at > lastCheck && ev.at <= now && now - ev.at < LATE_MS) showWebNotification(ev);
+      }
+    }
+    lastCheck = now;
+
+    const next = events.filter(e => e.at > now).sort((a, b) => a.at - b.at)[0];
+    if (next) {
+      const off = getTzOffset(new Date(next.at), loc);
+      const t = new Date(next.at + off * 3600000);
+      const hm = `${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}`;
+      statusEl.textContent = next.kind === 'rappel' ? `Prochain rappel à ${hm} (${next.title})` : `Prochaine : ${next.title.split(' — ')[0]} à ${hm}`;
+    } else {
+      statusEl.textContent = 'Aucune prière choisie';
+    }
+  }
+  render();
+  tick(true);
+  setInterval(() => tick(false), 15000);
 })();
 </script>
 <script>

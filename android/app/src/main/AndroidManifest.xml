@@ -46,6 +46,10 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".NotifReceiver"
+            android:exported="false" />
+
         <service
             android:name=".AdhanService"
             android:exported="false"
