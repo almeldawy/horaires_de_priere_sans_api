@@ -5,3 +5,8 @@ Les calculs des horaires, la recherche de ville et le tableau du mois imprimé n
 À l'écran : bleu nuit et or (thème « Nuit ») ou ivoire et bleu nuit (thème « Jour »), avec un bloc « Prochaine prière » (compte à rebours, course du soleil, progression), des icônes dessinées, et la dernière ville affichée directement à l'ouverture.
 Sur téléphone : trois onglets en bas (Aujourd'hui, Mois, Réglages). Sur ordinateur : les horaires de la semaine à droite.
 Adhân : disponible aussi sur téléphone. Dans l'application Android, c'est le téléphone qui joue l'adhân à l'heure de chaque prière, même écran éteint, avec une notification « Arrêter ».
+
+Notifications (décembre 2026)
+
+Dans Réglages, un bloc « Notifications », indépendant de l'adhân : message à l'entrée de chaque prière choisie (Chourouk compris, désactivé par défaut), avec ou sans son court, et rappel facultatif 10, 15 ou 30 minutes avant. Dans l'application Android, le téléphone affiche ces notifications même écran éteint ; sur ordinateur et dans le navigateur, tant que la page est ouverte. Quand l'adhân est activé pour une prière, son entrée n'est pas notifiée une deuxième fois.
+Sur ordinateur, le calendrier du mois s'ouvre dans une fenêtre ; la courbe du soleil suit exactement les pointillés.

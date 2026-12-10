@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
 
         checkForApkUpdate();
         AdhanScheduler.scheduleNext(this);
+        NotifScheduler.scheduleNext(this);
     }
 
     // ------------------------------------------------------------------
@@ -290,6 +291,15 @@ public class MainActivity extends Activity {
                     else startService(play);
                 } catch (Exception ignored) { }
             });
+        }
+
+        /** Notifications d'entrée des prières et rappels (horaires calculés par la page). */
+        @JavascriptInterface
+        public void setNotifSchedule(String json) {
+            NotifScheduler.savePlan(getApplicationContext(), json);
+            boolean enabled = false;
+            try { enabled = new JSONObject(json).optBoolean("enabled", false); } catch (Exception ignored) { }
+            if (enabled) runOnUiThread(MainActivity.this::askNotificationPermission);
         }
 
         /** Son choisi dans Réglages (« main » ou « fajr »), gardé dans l'application. */
