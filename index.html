@@ -580,6 +580,7 @@
     grid-template-areas: "bism bism bism bism bism bism bism" "brand . loc date month settings theme";
   }
   .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-logo { flex-shrink: 0; display: block; }
   .brand-mark {
     width: 44px; height: 44px; border-radius: 12px; background: #13233A; border: 1px solid #2A4870;
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -946,9 +947,7 @@
 <div class="container">
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E2B862" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 4.5A7 7 0 1 0 20 15a5.5 5.5 0 0 1-4.5-10.5z"/><path d="M18.5 3.5v3M17 5h3"/></svg>
-      </div>
+      <svg class="brand-logo" width="44" height="44" viewBox="0 0 512 512" role="img" aria-label="Logo Horaires des prières"><rect x="6" y="6" width="500" height="500" rx="108" fill="#13233A" stroke="#2A4870" stroke-width="12"/><path d="M265.85,134.69 A123.80,123.80 0 1 0 350.66,313.74 A101.52,101.52 0 1 1 265.85,134.69 Z" fill="#E2B862"/><path d="M332.76,212.67 L341.93,237.19 L368.08,238.33 L347.59,254.63 L354.59,279.86 L332.76,265.41 L310.93,279.86 L317.92,254.63 L297.43,238.33 L323.59,237.19 Z" fill="#E2B862"/></svg>
       <div>
         <h1>Horaires des <span>prières</span></h1>
         <p class="subtitle">Ligue islamique mondiale · méthode MWL</p>
